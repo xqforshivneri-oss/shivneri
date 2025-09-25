@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Zero to Hero Runner</title>
+  <style>
+    body { margin:0; background:#0b1020; overflow:hidden; }
+    canvas { display:block; margin:0 auto; background:#18324a; cursor:pointer; }
+  </style>
+</head>
+<body>
+<canvas id="game" width="800" height="400"></canvas>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let state = "menu"; // "menu", "game", "shop", "gameover"
+let frame = 0;
+let speed = 6;
+
+let player = { x:100, y:300, w:40, h:40, dy:0, onGround:true, color:"#ffd166" };
+let gravity = 1.2;
+let score = 0;
+let obstacles = [];
+let coins = [];
+let scenery = [];
+
+let totalCoins = parseInt(localStorage.getItem("coins") || "0");
+let ownedSkins = JSON.parse(localStorage.getItem("skins") || '["#ffd166"]');
+let currentSkin = localStorage.getItem("currentSkin") || "#ffd166";
+
+// Shop skins
+const shopSkins = [
+  { color:"#ffd166", price:0, name:"Default" },
+  { color:"#00ffff", price:200, name:"Cyan Glow" },
+  { color:"#ff00ff", price:300, name:"Magenta Glow" },
+  { color:"#00ff00", price:500, name:"Green Hero" }
+];
+
+// Controls
+document.addEventListener("keydown", e=>{
+  if(state==="game" && e.code==="Space" && player.onGround){
+    player.dy = -18;
+    player.onGround = false;
+  }
+});
+
+// Clicks
+canvas.addEventListener("click", e=>{
+  if(state==="menu"){
+    if(e.offsetX>300 && e.offsetX<500 && e.offsetY>180 && e.offsetY<230){
+      startGame();
+    }
+    if(e.offsetX>300 && e.offsetX<500 && e.offsetY>250 && e.offsetY<300){
+      state="shop";
+    }
+  } else if(state==="shop"){
+    let y=100;
+    for(let skin of shopSkins){
+      if(e.offsetX>250 && e.offsetX<550 && e.offsetY>y && e.offsetY<y+50){
+        buySkin(skin);
+      }
+      y+=70;
+    }
+    // Back button
+    if(e.offsetX>20 && e.offsetX<120 && e.offsetY>20 && e.offsetY<50){
+      state="menu";
+    }
+  } else if(state==="gameover"){
+    if(e.offsetX>300 && e.offsetX<500 && e.offsetY>220 && e.offsetY<270){
+      state="menu";
+    }
+  }
+});
+
+function buySkin(skin){
+  if(ownedSkins.includes(skin.color)){
+    currentSkin = skin.color;
+    localStorage.setItem("currentSkin", currentSkin);
+  } else if(totalCoins>=skin.price){
+    totalCoins -= skin.price;
+    ownedSkins.push(skin.color);
+    currentSkin = skin.color;
+    localStorage.setItem("coins",totalCoins);
+    localStorage.setItem("skins",JSON.stringify(ownedSkins));
+    localStorage.setItem("currentSkin", currentSkin);
+  }
+}
+
+function startGame(){
+  state="game";
+  frame=0;
+  speed=6;
+  score=0;
+  obstacles=[];
+  coins=[];
+  scenery=[];
+  player.w=40; player.h=40;
+  player.color=currentSkin;
+}
+
+// Spawn obstacles
+function spawnObstacle(){
+  const ops = ["+100","-50","x2","÷2"];
+  let type = ops[Math.floor(Math.random()*ops.length)];
+  obstacles.push({ x:800, y:300, w:50, h:50, type });
+}
+
+// Spawn coins
+function spawnCoin(){
+  let y = 250 + Math.random()*50;
+  coins.push({ x:800, y:y, r:12 });
+}
+
+// Spawn scenery
+function spawnScenery(){
+  let kind = Math.random()<0.5?"tree":"rock";
+  scenery.push({ x:800, y:300, kind });
+}
+
+// Draw rounded rectangle
+function drawRoundedRect(x,y,w,h,r,color,shadow=false){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+  ctx.fillStyle=color;
+  if(shadow){
+    ctx.shadowColor="rgba(0,0,0,0.5)";
+    ctx.shadowBlur=10;
+  }
+  ctx.fill();
+  ctx.shadowBlur=0;
+}
+
+// Main loop
+function loop(){
+  ctx.clearRect(0,0,800,400);
+
+  if(state==="menu"){
+    ctx.fillStyle="#fff";
+    ctx.font="40px Arial";
+    ctx.fillText("Zero to Hero Runner",200,100);
+    ctx.font="28px Arial";
+    ctx.fillStyle="#222";
+    ctx.fillRect(300,180,200,50);
+    ctx.fillRect(300,250,200,50);
+    ctx.fillStyle="#fff";
+    ctx.fillText("PLAY",360,215);
+    ctx.fillText("SHOP",360,285);
+
+    ctx.font="20px Arial";
+    ctx.fillText("Coins: "+totalCoins,20,30);
+
+  } else if(state==="shop"){
+    ctx.fillStyle="#fff";
+    ctx.font="36px Arial";
+    ctx.fillText("SHOP",350,60);
+
+    ctx.fillStyle="#444";
+    ctx.fillRect(20,20,100,30);
+    ctx.fillStyle="#fff";
+    ctx.font="18px Arial";
+    ctx.fillText("Back",45,42);
+
+    let y=100;
+    ctx.font="22px Arial";
+    for(let skin of shopSkins){
+      ctx.fillStyle=ownedSkins.includes(skin.color)?"#0a0":"#a00";
+      ctx.fillRect(250,y,300,50);
+      ctx.fillStyle=skin.color;
+      ctx.fillRect(260,y+5,40,40);
+      ctx.fillStyle="#fff";
+      ctx.fillText(skin.name,310,y+35);
+      ctx.fillText(ownedSkins.includes(skin.color)?"Owned":"Price: "+skin.price,y+350,y+35);
+      y+=70;
+    }
+    ctx.font="20px Arial";
+    ctx.fillText("Your Coins: "+totalCoins,20,380);
+
+  } else if(state==="game"){
+    // Background
+    let sky = ctx.createLinearGradient(0,0,0,400);
+    sky.addColorStop(0,"#4facfe");
+    sky.addColorStop(1,"#18324a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0,0,800,340);
+
+    let ground = ctx.createLinearGradient(0,340,0,400);
+    ground.addColorStop(0,"#2a6f2e");
+    ground.addColorStop(1,"#145214");
+    ctx.fillStyle=ground;
+    ctx.fillRect(0,340,800,60);
+
+    // Player physics
+    player.y += player.dy;
+    if(player.y+player.h >= 340){
+      player.y = 340-player.h;
+      player.dy = 0;
+      player.onGround = true;
+    } else {
+      player.dy += gravity;
+    }
+
+    // Player
+    drawRoundedRect(player.x,player.y,player.w,player.h,10,player.color,true);
+
+    // Obstacles
+    for(let i=obstacles.length-1;i>=0;i--){
+      let o=obstacles[i];
+      o.x -= speed;
+      drawRoundedRect(o.x,o.y,o.w,o.h,8,"#ffffff",true);
+      ctx.fillStyle="#000";
+      ctx.font="bold 18px Arial";
+      ctx.fillText(o.type,o.x+7,o.y+30);
+
+      if(player.x < o.x+o.w && player.x+player.w > o.x &&
+        player.y < o.y+o.h && player.y+player.h > o.y){
+          if(o.type.startsWith("+")) { 
+            score += parseInt(o.type.slice(1)); 
+            player.w += 2; player.h += 2;
+          }
+          else if(o.type.startsWith("-")) { 
+            score -= parseInt(o.type.slice(1)); 
+            player.w = Math.max(20, player.w-2); 
+            player.h = Math.max(20, player.h-2);
+          }
+          else if(o.type.startsWith("x")) score *= parseInt(o.type.slice(1));
+          else if(o.type.startsWith("÷")) score = Math.floor(score/parseInt(o.type.slice(1)));
+          obstacles.splice(i,1);
+      }
+      if(o.x+o.w<0) obstacles.splice(i,1);
+    }
+
+    // Coins
+    for(let i=coins.length-1;i>=0;i--){
+      let c=coins[i];
+      c.x -= speed;
+      ctx.beginPath();
+      ctx.fillStyle="#FFD700";
+      ctx.arc(c.x,c.y,c.r,0,Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle="#B8860B";
+      ctx.stroke();
+
+      if(player.x < c.x+c.r && player.x+player.w > c.x-c.r &&
+        player.y < c.y+c.r && player.y+player.h > c.y-c.r){
+          totalCoins += 1;
+          localStorage.setItem("coins",totalCoins);
+          coins.splice(i,1);
+      }
+      if(c.x<-20) coins.splice(i,1);
+    }
+
+    // HUD
+    ctx.fillStyle="#fff";
+    ctx.font="22px Arial";
+    ctx.fillText("Score: "+score,20,30);
+    ctx.fillText("Coins: "+totalCoins,680,30);
+
+    if(score<0){
+      state="gameover";
+    }
+
+    if(frame%120===0) spawnObstacle();
+    if(frame%180===0) spawnCoin();
+    if(frame%600===0) speed++;
+
+    frame++;
+  } else if(state==="gameover"){
+    ctx.fillStyle="#fff";
+    ctx.font="40px Arial";
+    ctx.fillText("Game Over!",300,150);
+    ctx.font="28px Arial";
+    ctx.fillText("Final Score: "+score,310,200);
+    ctx.fillStyle="#222";
+    ctx.fillRect(300,220,200,50);
+    ctx.fillStyle="#fff";
+    ctx.fillText("Back to Menu",310,255);
+  }
+
+  requestAnimationFrame(loop);
+}
+loop();
+</script>
+</body>
+</html>
